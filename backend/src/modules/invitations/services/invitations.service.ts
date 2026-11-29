@@ -4,13 +4,23 @@ import { AppError } from '../../../common/errors/app-error';
 import { generateOpaqueToken, sha256 } from '../../../common/helpers/crypto.helper';
 import { hashPassword } from '../../../common/helpers/password.helper';
 import { env } from '../../../config/env';
-import { logger } from '../../../lib/logger';
+import { sendInvitationEmail, type MailDelivery } from '../../../infrastructure/email/mailer';
+import { paginate } from '../../../common/helpers/pagination.helper';
+import type { PaginationQuery } from '../../../common/schemas/pagination.schema';
 
-export async function listInvitations(tenantId: string) {
-  return prisma.invitation.findMany({
-    where: { tenantId },
-    orderBy: { createdAt: 'desc' },
-  });
+export async function listInvitations(tenantId: string, page: PaginationQuery) {
+  const where = { tenantId };
+  return paginate(
+    page,
+    () => prisma.invitation.count({ where }),
+    ({ skip, take }) =>
+      prisma.invitation.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        skip,
+        take,
+      })
+  );
 }
 
 export async function createInvitation(input: {
@@ -32,9 +42,17 @@ export async function createInvitation(input: {
   });
 
   const acceptUrl = `${env.APP_URL}/accept-invite?token=${token}`;
-  logger.info({ acceptUrl, email: input.email }, 'Invitation created (email adapter optional)');
+  const tenant = await prisma.tenant.findUnique({
+    where: { id: input.tenantId },
+    select: { name: true },
+  });
+  const delivery: MailDelivery = await sendInvitationEmail({
+    to: invitation.email,
+    tenantName: tenant?.name ?? 'your workspace',
+    acceptUrl,
+  });
 
-  return { invitation, acceptUrl, token };
+  return { invitation, acceptUrl, token, delivery };
 }
 
 export async function acceptInvitation(input: {

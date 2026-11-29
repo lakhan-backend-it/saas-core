@@ -1,14 +1,23 @@
 import { prisma } from '../../../lib/prisma';
 import { AppError } from '../../../common/errors/app-error';
+import { paginate } from '../../../common/helpers/pagination.helper';
+import type { PaginationQuery } from '../../../common/schemas/pagination.schema';
 
-export async function listSubscriptions() {
-  return prisma.subscription.findMany({
-    include: {
-      tenant: { select: { id: true, name: true, slug: true } },
-      plan: { select: { id: true, name: true, code: true } },
-    },
-    orderBy: { updatedAt: 'desc' },
-  });
+export async function listSubscriptions(page: PaginationQuery) {
+  return paginate(
+    page,
+    () => prisma.subscription.count(),
+    ({ skip, take }) =>
+      prisma.subscription.findMany({
+        include: {
+          tenant: { select: { id: true, name: true, slug: true } },
+          plan: { select: { id: true, name: true, code: true, priceCents: true } },
+        },
+        orderBy: { updatedAt: 'desc' },
+        skip,
+        take,
+      })
+  );
 }
 
 export async function assignSubscription(input: {

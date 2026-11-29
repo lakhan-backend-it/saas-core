@@ -26,18 +26,6 @@ export function createApp() {
         if (allowed.includes('*') || allowed.includes(origin)) {
           return callback(null, true);
         }
-        // Allow Vercel production + preview hosts when any *.vercel.app is listed
-        try {
-          const host = new URL(origin).hostname;
-          if (
-            host.endsWith('.vercel.app') &&
-            allowed.some((o) => o.includes('vercel.app'))
-          ) {
-            return callback(null, true);
-          }
-        } catch {
-          /* ignore */
-        }
         return callback(new Error(`CORS blocked for origin: ${origin}`));
       },
       credentials: true,
@@ -46,16 +34,19 @@ export function createApp() {
   app.use(rateLimitMiddleware);
   app.use(compression());
 
-  // ── Body parsing (bounded) ────────────────────────────────────────
-  app.use(express.json({ limit: '6mb' }));
+  // Stripe signs the raw body. JSON parsing that path would break verification.
+  app.use((req, res, next) => {
+    const pathOnly = req.originalUrl.split('?')[0];
+    if (pathOnly === '/api/v1/billing/webhooks/stripe') {
+      return express.raw({ type: 'application/json', limit: '1mb' })(req, res, next);
+    }
+    return express.json({ limit: '6mb' })(req, res, next);
+  });
   app.use(express.urlencoded({ extended: false, limit: '100kb' }));
 
   // ── Observability ─────────────────────────────────────────────────
   app.use(requestIdMiddleware);
   app.use(requestLoggerMiddleware);
-
-  // Static uploads (local storage driver)
-  app.use('/uploads', express.static('uploads'));
 
   // ── API ───────────────────────────────────────────────────────────
   registerRoutes(app);

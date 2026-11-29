@@ -1,15 +1,25 @@
 import { prisma } from '../../../lib/prisma';
 import { AppError } from '../../../common/errors/app-error';
+import { paginate } from '../../../common/helpers/pagination.helper';
+import type { PaginationQuery } from '../../../common/schemas/pagination.schema';
 
-export async function listTasks(tenantId: string, projectId?: string) {
-  return prisma.task.findMany({
-    where: {
-      tenantId,
-      deletedAt: null,
-      ...(projectId ? { projectId } : {}),
-    },
-    orderBy: { createdAt: 'desc' },
-  });
+export async function listTasks(tenantId: string, page: PaginationQuery, projectId?: string) {
+  const where = {
+    tenantId,
+    deletedAt: null,
+    ...(projectId ? { projectId } : {}),
+  };
+  return paginate(
+    page,
+    () => prisma.task.count({ where }),
+    ({ skip, take }) =>
+      prisma.task.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        skip,
+        take,
+      })
+  );
 }
 
 export async function createTask(

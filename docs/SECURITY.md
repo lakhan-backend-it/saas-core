@@ -14,6 +14,12 @@
 - Soft delete filters on tenant resources
 - Central error handler (no stack traces in production)
 - Integration tests: isolation, RBAC, feature gates, refresh rotation
+- Every authenticated request re-checks user, membership, and tenant `isActive`
+- CORS allowlist is exact origins only (no `*.vercel.app` wildcard)
+- File bytes are stored in Postgres and downloaded only with a tenant-scoped token
+- Checkout price is `Plan.priceCents`. A client `amountCents` is rejected
+- `POST /api/v1/billing/webhooks/stripe` verifies `Stripe-Signature` before marking an invoice paid
+- Invite mail goes through the SMTP adapter when `SMTP_HOST` is set
 
 ## Threat model (practical)
 
@@ -29,13 +35,10 @@
 
 Documented for honesty — expected follow-ups for a real SaaS:
 
-1. Revalidate membership/`isActive` on each request (or shorter access TTL + cache)
-2. HttpOnly Secure cookies instead of `localStorage` for refresh
-3. Private object storage / signed download URLs (remove public static uploads)
-4. Real Stripe Checkout + signed webhooks before marking invoices paid
-5. Redis-backed rate limits for multi-instance
-6. Pagination on all list endpoints
-7. MFA / password reset / email verification
+1. HttpOnly Secure cookies instead of `localStorage` for refresh
+2. Redis-backed rate limits for multi-instance
+3. MFA / password reset / email verification
+4. When `STRIPE_SECRET_KEY` is unset, checkout still marks the invoice paid (simulated) using the server-side plan price. Live keys wait for the signed webhook.
 
 ## Secrets
 

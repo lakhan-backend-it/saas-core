@@ -3,6 +3,7 @@ import { sendCreated, sendSuccess } from '../../../common/http/api-response';
 import { writeAudit } from '../../../common/helpers/audit.helper';
 import { AppError } from '../../../common/errors/app-error';
 import { FEATURES } from '../../../common/constants/features';
+import { readPage } from '../../../common/helpers/pagination.helper';
 import * as service from '../services/projects.service';
 
 function tid(req: Request) {
@@ -11,7 +12,8 @@ function tid(req: Request) {
 }
 
 export async function list(req: Request, res: Response) {
-  sendSuccess(res, await service.listProjects(tid(req)));
+  const { items, meta } = await service.listProjects(tid(req), readPage(req));
+  sendSuccess(res, items, { meta });
 }
 
 export async function create(req: Request, res: Response) {

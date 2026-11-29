@@ -41,7 +41,7 @@ export function BillingPage() {
   async function onCheckout(e: FormEvent) {
     e.preventDefault();
     try {
-      await resources.billing.checkout({ planId, amountCents: 3000 });
+      await resources.billing.checkout({ planId });
       await load();
     } catch (err) {
       setError(getApiErrorMessage(err));
@@ -60,6 +60,7 @@ export function BillingPage() {
             {plans.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name}
+                {typeof p.priceCents === 'number' ? ` — $${(p.priceCents / 100).toFixed(2)}` : ''}
               </option>
             ))}
           </select>

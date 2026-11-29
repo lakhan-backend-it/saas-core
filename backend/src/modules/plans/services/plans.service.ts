@@ -2,16 +2,26 @@ import { prisma } from '../../../lib/prisma';
 import { AppError } from '../../../common/errors/app-error';
 import type { z } from 'zod';
 import type { createPlanSchema, setPlanFeaturesSchema, updatePlanSchema } from '../schemas/plan.schema';
+import { paginate } from '../../../common/helpers/pagination.helper';
+import type { PaginationQuery } from '../../../common/schemas/pagination.schema';
 
-export async function listPlans() {
-  return prisma.plan.findMany({
-    where: { deletedAt: null },
-    include: {
-      planFeatures: { include: { feature: true } },
-      _count: { select: { subscriptions: true } },
-    },
-    orderBy: { createdAt: 'asc' },
-  });
+export async function listPlans(page: PaginationQuery) {
+  const where = { deletedAt: null };
+  return paginate(
+    page,
+    () => prisma.plan.count({ where }),
+    ({ skip, take }) =>
+      prisma.plan.findMany({
+        where,
+        include: {
+          planFeatures: { include: { feature: true } },
+          _count: { select: { subscriptions: true } },
+        },
+        orderBy: { createdAt: 'asc' },
+        skip,
+        take,
+      })
+  );
 }
 
 export async function getPlan(id: string) {

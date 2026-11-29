@@ -1,10 +1,12 @@
 import type { Request, Response } from 'express';
 import { sendCreated, sendSuccess } from '../../../common/http/api-response';
 import { writeAudit } from '../../../common/helpers/audit.helper';
+import { readPage } from '../../../common/helpers/pagination.helper';
 import * as service from '../services/plans.service';
 
 export async function list(req: Request, res: Response) {
-  sendSuccess(res, await service.listPlans());
+  const { items, meta } = await service.listPlans(readPage(req));
+  sendSuccess(res, items, { meta });
 }
 
 export async function get(req: Request, res: Response) {

@@ -129,6 +129,8 @@ model Plan {
   name        String    @unique
   code        String    @unique
   description String?
+  /// Charged amount for this plan. Checkout never trusts a client-supplied price.
+  priceCents  Int       @default(0)
   isActive    Boolean   @default(true)
   deletedAt   DateTime?
   createdAt   DateTime  @default(now())
@@ -251,6 +253,8 @@ model FileObject {
   fileName     String
   mimeType     String
   sizeBytes    Int
+  /// Bytes live in Postgres so a host restart does not wipe uploads.
+  content      Bytes?
   url          String?
   deletedAt    DateTime?
   createdAt    DateTime  @default(now())

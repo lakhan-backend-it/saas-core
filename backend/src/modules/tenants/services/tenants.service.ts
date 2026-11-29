@@ -3,6 +3,8 @@ import { AppError } from '../../../common/errors/app-error';
 import { slugify } from '../../../common/helpers/slug.helper';
 import type { z } from 'zod';
 import type { createTenantSchema, updateTenantSchema } from '../schemas/tenant.schema';
+import { paginate } from '../../../common/helpers/pagination.helper';
+import type { PaginationQuery } from '../../../common/schemas/pagination.schema';
 
 async function uniqueSlug(base: string) {
   let candidate = slugify(base) || 'tenant';
@@ -14,15 +16,23 @@ async function uniqueSlug(base: string) {
   return candidate;
 }
 
-export async function listTenants() {
-  return prisma.tenant.findMany({
-    where: { deletedAt: null },
-    include: {
-      subscription: { include: { plan: true } },
-      _count: { select: { memberships: true, projects: true } },
-    },
-    orderBy: { createdAt: 'desc' },
-  });
+export async function listTenants(page: PaginationQuery) {
+  const where = { deletedAt: null };
+  return paginate(
+    page,
+    () => prisma.tenant.count({ where }),
+    ({ skip, take }) =>
+      prisma.tenant.findMany({
+        where,
+        include: {
+          subscription: { include: { plan: true } },
+          _count: { select: { memberships: true, projects: true } },
+        },
+        orderBy: { createdAt: 'desc' },
+        skip,
+        take,
+      })
+  );
 }
 
 export async function getTenant(id: string) {

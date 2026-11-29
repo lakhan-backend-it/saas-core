@@ -2,9 +2,20 @@ import { prisma } from '../../../lib/prisma';
 import { AppError } from '../../../common/errors/app-error';
 import type { z } from 'zod';
 import type { createFeatureSchema, updateFeatureSchema } from '../schemas/feature.schema';
+import { paginate } from '../../../common/helpers/pagination.helper';
+import type { PaginationQuery } from '../../../common/schemas/pagination.schema';
 
-export async function listFeatures() {
-  return prisma.feature.findMany({ orderBy: { key: 'asc' } });
+export async function listFeatures(page: PaginationQuery) {
+  return paginate(
+    page,
+    () => prisma.feature.count(),
+    ({ skip, take }) =>
+      prisma.feature.findMany({
+        orderBy: { key: 'asc' },
+        skip,
+        take,
+      })
+  );
 }
 
 export async function createFeature(input: z.infer<typeof createFeatureSchema>) {

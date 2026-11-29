@@ -37,6 +37,30 @@ describe('auth', () => {
     expect(res.body.data.memberships).toHaveLength(1);
   });
 
+  it('rejects the next request after the account is deactivated', async () => {
+    const stamp = Date.now();
+    const res = await api()
+      .post('/api/v1/auth/register')
+      .send({
+        email: `inactive_${stamp}@example.com`,
+        password: 'Password1',
+        fullName: 'Inactive Test',
+        tenantName: `Inactive ${stamp}`,
+      });
+    expect(res.status).toBe(201);
+    const token = res.body.data.accessToken as string;
+    const userId = res.body.data.user.id as string;
+
+    const deactivated = await api()
+      .patch(`/api/v1/users/${userId}`)
+      .set(auth(token))
+      .send({ isActive: false });
+    expect(deactivated.status).toBe(200);
+
+    const me = await api().get('/api/v1/auth/me').set(auth(token));
+    expect(me.status).toBe(401);
+  });
+
   it('refreshes and rotates refresh token', async () => {
     const session = await loginAs('admin@acme-free.local', 'TenantAdmin1!');
     const refreshed = await api()

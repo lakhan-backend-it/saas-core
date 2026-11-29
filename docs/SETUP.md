@@ -25,6 +25,8 @@ Config files: `render.yaml`, `frontend/vercel.json`.
 
 Health: `GET /api/v1/health/live` · Ready: `GET /api/v1/health/ready`
 
+GitHub Actions (`.github/workflows/ci.yml`) runs backend tests against Postgres 16 plus the frontend test and typecheck on every push.
+
 ### Frontend (Vercel)
 
 1. Root directory: `frontend`

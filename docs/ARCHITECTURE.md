@@ -60,9 +60,9 @@ Projects + tasks prove feature gating and quotas. Files / billing / invites / au
 
 | Area | Current state |
 |------|----------------|
-| Billing | Simulated checkout (no Stripe webhook) |
-| Files | Local disk + public `/uploads` in demo |
-| Email | Invite accept URL logged; no SMTP provider wired |
+| Billing | Plan price is server-side. Simulated checkout if Stripe keys are absent; signed webhook at `/api/v1/billing/webhooks/stripe` when they are set |
+| Files | Bytes in Postgres; download requires the tenant's access token |
+| Email | SMTP when `SMTP_HOST` is set; otherwise the message is composed and logged |
 | Sessions | Bearer tokens (FE uses `localStorage`) |
 
 These are intentional for a time-boxed practical task; production upgrades are listed in `SECURITY.md`.

@@ -21,6 +21,7 @@ describe('invitations', () => {
     expect(created.status).toBe(201);
     expect(created.body.data.invitation.email).toBe(email);
     expect(created.body.data.acceptUrl).toContain('token=');
+    expect(['log', 'smtp']).toContain(created.body.data.delivery.mode);
 
     const list = await api().get('/api/v1/invitations').set(auth(session.accessToken));
     expect(list.status).toBe(200);

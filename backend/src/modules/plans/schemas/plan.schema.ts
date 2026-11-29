@@ -9,6 +9,7 @@ export const createPlanSchema = z.object({
     .max(40)
     .regex(/^[a-z0-9_-]+$/, 'Use lowercase letters, numbers, _ or -'),
   description: z.string().trim().max(500).optional(),
+  priceCents: z.number().int().min(0).optional(),
   isActive: z.boolean().optional(),
 });
 

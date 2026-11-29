@@ -2,11 +2,13 @@ import type { Request, Response } from 'express';
 import { sendCreated, sendSuccess } from '../../../common/http/api-response';
 import { writeAudit } from '../../../common/helpers/audit.helper';
 import { AppError } from '../../../common/errors/app-error';
+import { readPage } from '../../../common/helpers/pagination.helper';
 import * as service from '../services/tenants.service';
 
 export async function list(req: Request, res: Response) {
   if (!req.user?.isSuperAdmin) throw AppError.forbidden();
-  sendSuccess(res, await service.listTenants());
+  const { items, meta } = await service.listTenants(readPage(req));
+  sendSuccess(res, items, { meta });
 }
 
 export async function get(req: Request, res: Response) {

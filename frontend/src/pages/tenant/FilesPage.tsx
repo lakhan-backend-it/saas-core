@@ -1,6 +1,6 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { resources } from '@/shared/api/resources';
-import { getApiErrorMessage } from '@/shared/api/client';
+import { api, getApiErrorMessage } from '@/shared/api/client';
 import { PageState } from '@/shared/components/PageState';
 
 export function FilesPage() {
@@ -23,6 +23,20 @@ export function FilesPage() {
   useEffect(() => {
     void load();
   }, []);
+
+  async function downloadFile(id: string, fileName: string) {
+    try {
+      const res = await api.get(`/files/${id}/download`, { responseType: 'blob' });
+      const url = URL.createObjectURL(res.data);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = fileName;
+      anchor.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setError(getApiErrorMessage(err));
+    }
+  }
 
   async function onUpload(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -49,7 +63,7 @@ export function FilesPage() {
     <section className="page">
       <header className="page-header">
         <h1>Files</h1>
-        <p>Feature-gated uploads (Pro plan).</p>
+        <p>Uploads stay private to this workspace. Download requires a signed-in session.</p>
       </header>
       <form className="inline-form" onSubmit={onUpload}>
         <input name="file" type="file" required />
@@ -61,7 +75,14 @@ export function FilesPage() {
         <ul className="list">
           {items.map((f) => (
             <li key={f.id}>
-              {f.fileName} · {f.sizeBytes} bytes
+              {f.fileName} · {f.sizeBytes} bytes{' '}
+              <button
+                className="btn"
+                type="button"
+                onClick={() => downloadFile(f.id, f.fileName)}
+              >
+                Download
+              </button>
             </li>
           ))}
         </ul>

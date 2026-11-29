@@ -40,21 +40,23 @@ async function main() {
 
   const free = await prisma.plan.upsert({
     where: { code: 'free' },
-    update: { name: 'Free', description: 'Starter plan', isActive: true },
+    update: { name: 'Free', description: 'Starter plan', isActive: true, priceCents: 0 },
     create: {
       name: 'Free',
       code: 'free',
       description: 'Starter plan',
+      priceCents: 0,
     },
   });
 
   const pro = await prisma.plan.upsert({
     where: { code: 'pro' },
-    update: { name: 'Pro', description: 'Full features', isActive: true },
+    update: { name: 'Pro', description: 'Full features', isActive: true, priceCents: 3000 },
     create: {
       name: 'Pro',
       code: 'pro',
       description: 'Full features',
+      priceCents: 3000,
     },
   });
 

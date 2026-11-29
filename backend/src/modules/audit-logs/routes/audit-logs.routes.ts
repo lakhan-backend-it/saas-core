@@ -6,6 +6,7 @@ import { asyncHandler } from '../../../common/middleware/async-handler';
 import { sendSuccess } from '../../../common/http/api-response';
 import { prisma } from '../../../lib/prisma';
 import { AppError } from '../../../common/errors/app-error';
+import { readPage, paginate } from '../../../common/helpers/pagination.helper';
 
 export const auditLogsRouter = Router();
 
@@ -25,14 +26,20 @@ auditLogsRouter.get(
       throw AppError.badRequest('Tenant context required');
     }
 
-    const logs = await prisma.auditLog.findMany({
-      where,
-      orderBy: { createdAt: 'desc' },
-      take: 100,
-      include: {
-        actor: { select: { id: true, email: true, fullName: true } },
-      },
-    });
-    sendSuccess(res, logs);
+    const { items, meta } = await paginate(
+      readPage(req),
+      () => prisma.auditLog.count({ where }),
+      ({ skip, take }) =>
+        prisma.auditLog.findMany({
+          where,
+          orderBy: { createdAt: 'desc' },
+          skip,
+          take,
+          include: {
+            actor: { select: { id: true, email: true, fullName: true } },
+          },
+        })
+    );
+    sendSuccess(res, items, { meta });
   })
 );

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { api, auth, loginAs } from './helpers/http';
+import { signStripePayload } from '../src/infrastructure/billing/stripe-signature';
 
 describe('usage + billing', () => {
   it('returns usage summary for tenant admin', async () => {
@@ -16,6 +17,8 @@ describe('usage + billing', () => {
       .set(auth(session.accessToken));
     expect(res.status).toBe(200);
     expect(Array.isArray(res.body.data)).toBe(true);
+    expect(res.body.meta.page).toBe(1);
+    expect(res.body.meta).toHaveProperty('nextPage');
   });
 
   it('simulates checkout to change plan', async () => {
@@ -33,15 +36,48 @@ describe('usage + billing', () => {
 
     const catalog = await api().get('/api/v1/plans/catalog').set(auth(token));
     expect(catalog.status).toBe(200);
-    const pro = (catalog.body.data as Array<{ id: string; code: string }>).find(
-      (p) => p.code === 'pro'
-    );
+    const pro = (
+      catalog.body.data as Array<{ id: string; code: string; priceCents: number }>
+    ).find((p) => p.code === 'pro');
     expect(pro).toBeTruthy();
+
+    const rejected = await api()
+      .post('/api/v1/billing/checkout')
+      .set(auth(token))
+      .send({ planId: pro!.id, amountCents: 1 });
+    expect(rejected.status).toBe(400);
 
     const checkout = await api()
       .post('/api/v1/billing/checkout')
       .set(auth(token))
       .send({ planId: pro!.id });
-    expect([200, 201]).toContain(checkout.status);
+    expect(checkout.status).toBe(201);
+    expect(checkout.body.data.invoice.amountCents).toBe(pro!.priceCents);
+    expect(checkout.body.data.mode).toBe('simulated');
+  });
+
+  it('accepts a signed Stripe webhook and rejects a bad signature', async () => {
+    process.env.STRIPE_WEBHOOK_SECRET = 'whsec_test_secret_for_signature_check';
+    const payload = JSON.stringify({
+      id: 'evt_test',
+      type: 'checkout.session.completed',
+      data: { object: { id: 'cs_test', metadata: {} } },
+    });
+    const signature = signStripePayload(payload, process.env.STRIPE_WEBHOOK_SECRET);
+
+    const ok = await api()
+      .post('/api/v1/billing/webhooks/stripe')
+      .set('Content-Type', 'application/json')
+      .set('Stripe-Signature', signature)
+      .send(payload);
+    expect(ok.status).toBe(200);
+    expect(ok.body.data.received).toBe(true);
+
+    const bad = await api()
+      .post('/api/v1/billing/webhooks/stripe')
+      .set('Content-Type', 'application/json')
+      .set('Stripe-Signature', 't=1,v1=deadbeef')
+      .send(payload);
+    expect(bad.status).toBe(400);
   });
 });

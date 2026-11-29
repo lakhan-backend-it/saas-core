@@ -2,6 +2,7 @@ import type { Request, Response } from 'express';
 import { sendCreated, sendSuccess } from '../../../common/http/api-response';
 import { writeAudit } from '../../../common/helpers/audit.helper';
 import { AppError } from '../../../common/errors/app-error';
+import { readPage } from '../../../common/helpers/pagination.helper';
 import * as service from '../services/users.service';
 
 function tenantIdFrom(req: Request) {
@@ -11,7 +12,8 @@ function tenantIdFrom(req: Request) {
 }
 
 export async function list(req: Request, res: Response) {
-  sendSuccess(res, await service.listUsers(tenantIdFrom(req)));
+  const { items, meta } = await service.listUsers(tenantIdFrom(req), readPage(req));
+  sendSuccess(res, items, { meta });
 }
 
 export async function create(req: Request, res: Response) {

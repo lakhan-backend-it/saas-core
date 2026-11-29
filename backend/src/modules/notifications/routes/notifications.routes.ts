@@ -6,6 +6,7 @@ import { prisma } from '../../../lib/prisma';
 import { AppError } from '../../../common/errors/app-error';
 import { idParamSchema } from '../../../common/schemas/id.schema';
 import { validate } from '../../../common/middleware/validate.middleware';
+import { readPage, paginate } from '../../../common/helpers/pagination.helper';
 
 export const notificationsRouter = Router();
 
@@ -15,12 +16,19 @@ notificationsRouter.get(
   '/',
   asyncHandler(async (req, res) => {
     if (!req.user) throw AppError.unauthorized();
-    const items = await prisma.notification.findMany({
-      where: { userId: req.user.id },
-      orderBy: { createdAt: 'desc' },
-      take: 50,
-    });
-    sendSuccess(res, items);
+    const where = { userId: req.user.id };
+    const { items, meta } = await paginate(
+      readPage(req),
+      () => prisma.notification.count({ where }),
+      ({ skip, take }) =>
+        prisma.notification.findMany({
+          where,
+          orderBy: { createdAt: 'desc' },
+          skip,
+          take,
+        })
+    );
+    sendSuccess(res, items, { meta });
   })
 );
 

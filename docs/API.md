@@ -22,10 +22,11 @@ Optional: `X-Tenant-ID` (must equal JWT tenant for non–Super Admin)
 | `/projects` | Member + feature `projects` | CRUD, soft delete, quota |
 | `/tasks` | Member + feature `tasks` | CRUD, soft delete |
 | `/usage` | Tenant | Features, limits, usage records |
-| `/files` | Member + feature `file_uploads` | Base64 upload metadata |
-| `/billing/invoices` | Tenant | List |
-| `/billing/checkout` | Tenant Admin | Simulated plan change + PAID invoice |
-| `/billing/admin/invoices` | Super Admin | Cross-tenant invoices |
+| `/files` | Member + feature `file_uploads` | Upload metadata; `GET /files/:id/download` returns bytes |
+| `/billing/invoices` | Tenant | Paginated list |
+| `/billing/checkout` | Tenant Admin | Plan change at `Plan.priceCents` (client amount rejected) |
+| `/billing/webhooks/stripe` | Stripe signature | Raw body; marks the matching invoice paid |
+| `/billing/admin/invoices` | Super Admin | Paginated cross-tenant invoices |
 | `/audit-logs` | Tenant Admin / Super Admin | Recent actions |
 | `/notifications` | Authenticated | In-app list / mark read |
 
@@ -34,8 +35,10 @@ Optional: `X-Tenant-ID` (must equal JWT tenant for non–Super Admin)
 Success:
 
 ```json
-{ "success": true, "data": {}, "requestId": "…" }
+{ "success": true, "data": {}, "meta": { "total": 0, "page": 1, "limit": 20, "totalPages": 0, "hasNext": false, "nextPage": null }, "requestId": "…" }
 ```
+
+List routes accept `page` and `limit` (default 1 and 20, max 100).
 
 Error:
 

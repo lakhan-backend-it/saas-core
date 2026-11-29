@@ -249,8 +249,28 @@ const openApiDocument = {
       post: {
         tags: ['Billing'],
         security: bearer,
-        summary: 'Simulated checkout / plan change',
-        responses: { '201': { description: 'Created' } },
+        summary: 'Checkout using Plan.priceCents (simulated without STRIPE_SECRET_KEY)',
+        responses: { '201': { description: 'Created' }, '400': { description: 'Client price rejected' } },
+      },
+    },
+    '/billing/webhooks/stripe': {
+      post: {
+        tags: ['Billing'],
+        summary: 'Stripe webhook (raw body, Stripe-Signature). Marks the invoice paid.',
+        responses: {
+          '200': { description: 'Accepted' },
+          '400': { description: 'Invalid signature' },
+          '503': { description: 'Webhook secret not configured' },
+        },
+      },
+    },
+    '/files/{id}/download': {
+      get: {
+        tags: ['Files'],
+        security: bearer,
+        summary: 'Download a file the caller owns in this tenant',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { '200': { description: 'File bytes' }, '401': { description: 'Auth required' } },
       },
     },
   },

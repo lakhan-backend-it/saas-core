@@ -1,24 +1,17 @@
 import { Router } from 'express';
-import path from 'node:path';
-import fs from 'node:fs';
-import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { authenticate } from '../../../common/middleware/authenticate';
 import { resolveTenant, requireTenant } from '../../../common/middleware/resolve-tenant';
 import { requireFeature } from '../../../common/middleware/require-feature';
 import { asyncHandler } from '../../../common/middleware/async-handler';
 import { sendCreated, sendSuccess } from '../../../common/http/api-response';
-import { prisma } from '../../../lib/prisma';
-import { AppError } from '../../../common/errors/app-error';
 import { FEATURES } from '../../../common/constants/features';
 import { writeAudit } from '../../../common/helpers/audit.helper';
-import { assertWithinLimit, incrementUsage } from '../../../common/helpers/usage.helper';
+import { readPage } from '../../../common/helpers/pagination.helper';
 import { idParamSchema } from '../../../common/schemas/id.schema';
 import { validate } from '../../../common/middleware/validate.middleware';
-
-/** Local disk storage for the practical task. Prefer private/signed URLs in production. */
-const uploadDir = path.resolve(process.cwd(), 'uploads');
-fs.mkdirSync(uploadDir, { recursive: true });
+import { AppError } from '../../../common/errors/app-error';
+import * as service from '../services/files.service';
 
 const uploadSchema = z.object({
   fileName: z.string().min(1).max(255),
@@ -38,46 +31,26 @@ filesRouter.use(
 filesRouter.get(
   '/',
   asyncHandler(async (req, res) => {
-    const files = await prisma.fileObject.findMany({
-      where: { tenantId: req.tenant!.id, deletedAt: null },
-      orderBy: { createdAt: 'desc' },
-    });
-    sendSuccess(res, files);
+    const { items, meta } = await service.listFiles(req.tenant!.id, readPage(req));
+    sendSuccess(res, items, { meta });
   })
 );
 
 filesRouter.post(
   '/',
   asyncHandler(async (req, res) => {
+    if (!req.user) throw AppError.unauthorized();
     const body = uploadSchema.parse(req.body);
     const tenantId = req.tenant!.id;
-    await assertWithinLimit(
+    const row = await service.uploadFile({
       tenantId,
-      FEATURES.FILE_UPLOADS,
-      req.tenant!.limits[FEATURES.FILE_UPLOADS]
-    );
-
-    const buffer = Buffer.from(body.contentBase64, 'base64');
-    if (buffer.byteLength > 5 * 1024 * 1024) {
-      throw AppError.badRequest('File too large (max 5MB)');
-    }
-
-    const ext = path.extname(body.fileName).slice(0, 20);
-    const key = `${randomUUID()}${ext}`;
-    fs.writeFileSync(path.join(uploadDir, key), buffer);
-
-    const row = await prisma.fileObject.create({
-      data: {
-        tenantId,
-        uploadedById: req.user!.id,
-        key,
-        fileName: body.fileName,
-        mimeType: body.mimeType,
-        sizeBytes: buffer.byteLength,
-        url: `/uploads/${key}`,
-      },
+      userId: req.user.id,
+      fileName: body.fileName,
+      mimeType: body.mimeType,
+      contentBase64: body.contentBase64,
+      limit: req.tenant!.limits[FEATURES.FILE_UPLOADS],
     });
-    await incrementUsage(tenantId, FEATURES.FILE_UPLOADS, 1);
+    await service.recordUpload(tenantId);
     await writeAudit(req, {
       action: 'file.upload',
       resource: 'FileObject',
@@ -88,18 +61,24 @@ filesRouter.post(
   })
 );
 
+filesRouter.get(
+  '/:id/download',
+  validate({ params: idParamSchema }),
+  asyncHandler(async (req, res) => {
+    const row = await service.downloadFile(req.tenant!.id, req.params.id);
+    const filename = row.fileName.replace(/["\r\n]/g, '');
+    res.setHeader('Content-Type', row.mimeType);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.status(200).send(row.content);
+  })
+);
+
 filesRouter.delete(
   '/:id',
   validate({ params: idParamSchema }),
   asyncHandler(async (req, res) => {
-    const existing = await prisma.fileObject.findFirst({
-      where: { id: req.params.id, tenantId: req.tenant!.id, deletedAt: null },
-    });
-    if (!existing) throw AppError.notFound('File');
-    const row = await prisma.fileObject.update({
-      where: { id: existing.id },
-      data: { deletedAt: new Date() },
-    });
+    const row = await service.deleteFile(req.tenant!.id, req.params.id);
     sendSuccess(res, row);
   })
 );

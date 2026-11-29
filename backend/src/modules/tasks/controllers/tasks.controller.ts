@@ -2,6 +2,7 @@ import type { Request, Response } from 'express';
 import { sendCreated, sendSuccess } from '../../../common/http/api-response';
 import { writeAudit } from '../../../common/helpers/audit.helper';
 import { AppError } from '../../../common/errors/app-error';
+import { readPage } from '../../../common/helpers/pagination.helper';
 import * as service from '../services/tasks.service';
 
 function tid(req: Request) {
@@ -11,7 +12,8 @@ function tid(req: Request) {
 
 export async function list(req: Request, res: Response) {
   const projectId = typeof req.query.projectId === 'string' ? req.query.projectId : undefined;
-  sendSuccess(res, await service.listTasks(tid(req), projectId));
+  const { items, meta } = await service.listTasks(tid(req), readPage(req), projectId);
+  sendSuccess(res, items, { meta });
 }
 
 export async function create(req: Request, res: Response) {

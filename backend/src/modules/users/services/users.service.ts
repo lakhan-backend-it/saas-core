@@ -2,28 +2,41 @@ import { MembershipRole } from '@prisma/client';
 import { prisma } from '../../../lib/prisma';
 import { AppError } from '../../../common/errors/app-error';
 import { hashPassword } from '../../../common/helpers/password.helper';
+import { paginate } from '../../../common/helpers/pagination.helper';
+import type { PaginationQuery } from '../../../common/schemas/pagination.schema';
 
-export async function listUsers(tenantId: string) {
-  const memberships = await prisma.tenantMembership.findMany({
-    where: { tenantId, isActive: true },
-    include: {
-      user: {
-        select: {
-          id: true,
-          email: true,
-          fullName: true,
-          isActive: true,
-          createdAt: true,
+export async function listUsers(tenantId: string, page: PaginationQuery) {
+  const where = { tenantId, isActive: true };
+  const { items, meta } = await paginate(
+    page,
+    () => prisma.tenantMembership.count({ where }),
+    ({ skip, take }) =>
+      prisma.tenantMembership.findMany({
+        where,
+        include: {
+          user: {
+            select: {
+              id: true,
+              email: true,
+              fullName: true,
+              isActive: true,
+              createdAt: true,
+            },
+          },
         },
-      },
-    },
-    orderBy: { createdAt: 'asc' },
-  });
-  return memberships.map((m) => ({
-    membershipId: m.id,
-    role: m.role,
-    ...m.user,
-  }));
+        orderBy: { createdAt: 'asc' },
+        skip,
+        take,
+      })
+  );
+  return {
+    items: items.map((m) => ({
+      membershipId: m.id,
+      role: m.role,
+      ...m.user,
+    })),
+    meta,
+  };
 }
 
 export async function createUser(

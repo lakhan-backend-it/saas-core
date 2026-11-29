@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { sendCreated, sendSuccess } from '../../../common/http/api-response';
 import { writeAudit } from '../../../common/helpers/audit.helper';
 import { AppError } from '../../../common/errors/app-error';
+import { readPage } from '../../../common/helpers/pagination.helper';
 import * as service from '../services/invitations.service';
 
 const createSchema = z.object({
@@ -18,7 +19,8 @@ const acceptSchema = z.object({
 
 export async function list(req: Request, res: Response) {
   if (!req.tenant) throw AppError.badRequest('Tenant context required');
-  sendSuccess(res, await service.listInvitations(req.tenant.id));
+  const { items, meta } = await service.listInvitations(req.tenant.id, readPage(req));
+  sendSuccess(res, items, { meta });
 }
 
 export async function create(req: Request, res: Response) {
@@ -39,6 +41,7 @@ export async function create(req: Request, res: Response) {
   sendCreated(res, {
     invitation: result.invitation,
     acceptUrl: result.acceptUrl,
+    delivery: result.delivery,
   });
 }
 

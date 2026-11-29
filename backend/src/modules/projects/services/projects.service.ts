@@ -5,12 +5,22 @@ import {
   assertWithinLimit,
   syncUsageCount,
 } from '../../../common/helpers/usage.helper';
+import { paginate } from '../../../common/helpers/pagination.helper';
+import type { PaginationQuery } from '../../../common/schemas/pagination.schema';
 
-export async function listProjects(tenantId: string) {
-  return prisma.project.findMany({
-    where: { tenantId, deletedAt: null },
-    orderBy: { createdAt: 'desc' },
-  });
+export async function listProjects(tenantId: string, page: PaginationQuery) {
+  const where = { tenantId, deletedAt: null };
+  return paginate(
+    page,
+    () => prisma.project.count({ where }),
+    ({ skip, take }) =>
+      prisma.project.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        skip,
+        take,
+      })
+  );
 }
 
 export async function createProject(

@@ -106,8 +106,8 @@ Backend suite covers health, auth/refresh rotation, RBAC, cross-tenant isolation
 
 ## Product boundaries (intentional for task scope)
 
-- Billing checkout is **simulated** (no live Stripe webhook)
-- File storage is **local disk** for the demo
-- Invite emails are logged as accept URLs (SMTP adapter optional)
+- Billing checkout uses **Plan.priceCents**. Without `STRIPE_SECRET_KEY` the invoice is marked paid in simulated mode. With Stripe keys, `POST /api/v1/billing/webhooks/stripe` marks it paid after a valid signature.
+- File bytes are stored in **Postgres** and downloaded with the caller's token (no public `/uploads`)
+- Invite emails are sent when `SMTP_HOST` is set; otherwise the composed message is logged and `delivery.mode` is `log`
 
 See [docs/SECURITY.md](docs/SECURITY.md) for production hardening checklist.

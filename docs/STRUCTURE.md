@@ -167,7 +167,7 @@ frontend/
 - Versioned: `/api/v1/...`
 - Plural resources
 - Docs: `/api/docs`
-- Stripe webhook: `/api/v1/billing/webhooks/stripe` (raw body)
+- Stripe webhook: `/api/v1/billing/webhooks/stripe` (raw body, verified in `billing.service`)
 
 ---
 
